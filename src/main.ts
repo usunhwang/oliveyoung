@@ -1,8 +1,8 @@
 ﻿import './style.css'
-import { FilesetResolver, HandLandmarker, FaceLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
+import type { HandLandmarker, FaceLandmarker, NormalizedLandmark } from '@mediapipe/tasks-vision'
 
 const canvas = document.querySelector('canvas')!
-const ctx = canvas.getContext('2d')!
+const ctx = canvas.getContext('2d', { alpha: false })!
 const video = document.querySelector('video')!
 const panel = document.querySelector('section')!
 const button = document.querySelector('button')!
@@ -158,7 +158,11 @@ function render(hands:HandLandmarker,faces:FaceLandmarker,time:number) {
     return {hand, pose: gesture(hand)}
   })
   const h = tracked.find(result => result.pose === 'pair')?.hand
-  const f=faces.detectForVideo(video,time).faceLandmarks.map(pixels)[0]
+  // Only these hand poses use face landmarks. Always use the current video frame.
+  const facePoints = tracked.some(result => result.pose)
+    ? faces.detectForVideo(video,time).faceLandmarks[0]
+    : undefined
+  const f = facePoints && pixels(facePoints)
 
   if(h) {
     const unit=canvas.width/640
@@ -213,9 +217,12 @@ function render(hands:HandLandmarker,faces:FaceLandmarker,time:number) {
         }
       }
     }
-  } else particles=[]
+  } else particles.length=0
+  let live = 0
   for(const p of particles){
     p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt
+    if (p.life <= 0) continue
+    particles[live++] = p
     p.vy+=p.smoke?0:40*dt; ctx.globalAlpha=Math.max(0,p.life/p.max)*(p.smoke?.24:1)
     if(!p.smoke){
       const unit=canvas.width/640
@@ -232,7 +239,7 @@ function render(hands:HandLandmarker,faces:FaceLandmarker,time:number) {
     }
     ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,(p.smoke?4+12*(1-p.life/p.max):2)*canvas.width/640,0,Math.PI*2); ctx.fill()
   }
-  particles=particles.filter(p=>p.life>0); ctx.globalAlpha=1
+  particles.length=live; ctx.globalAlpha=1
   if (f && tracked.some(result => result.pose === 'middle')) drawSpeechBubble(f)
   const crying = f && tracked.some(({pose, hand}) => pose === 'fist' && fistNearEye(hand, f))
   if (crying) {
@@ -253,6 +260,7 @@ button.onclick=async()=>{
   try {
     video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false})
     await video.play()
+    const { FilesetResolver, HandLandmarker, FaceLandmarker } = await import('@mediapipe/tasks-vision')
     const base=import.meta.env.BASE_URL
     const wasm=await FilesetResolver.forVisionTasks(base+'wasm')
     hand=await HandLandmarker.createFromOptions(wasm,{baseOptions:{modelAssetPath:base+'models/hand.task'},runningMode:'VIDEO',numHands:2})
@@ -270,12 +278,34 @@ button.onclick=async()=>{
     resizeFrame()
     window.addEventListener('resize',resizeFrame)
     panel.hidden=true
-    let previous=-1
-    function frame(t:number){
-      if(video.readyState>=2 && video.currentTime!==previous){ previous=video.currentTime; render(hand!,face!,t) }
-      requestAnimationFrame(frame)
+    const videoCallbacks = typeof video.requestVideoFrameCallback === 'function'
+    let pending: number | undefined
+    let previous = -1
+    function schedule() {
+      if (document.hidden || pending !== undefined) return
+      pending = videoCallbacks ? video.requestVideoFrameCallback(frame) : requestAnimationFrame(frame)
     }
-    requestAnimationFrame(frame)
+    function frame(time: number) {
+      pending = undefined
+      if (document.hidden) return
+      if (video.readyState >= 2 && (videoCallbacks || previous !== video.currentTime)) {
+        previous = video.currentTime
+        render(hand!, face!, time)
+      }
+      schedule()
+    }
+    function syncVisibility() {
+      const stream = video.srcObject as MediaStream
+      for (const track of stream.getVideoTracks()) track.enabled = !document.hidden
+      if (document.hidden && pending !== undefined) {
+        if (videoCallbacks) video.cancelVideoFrameCallback(pending)
+        else cancelAnimationFrame(pending)
+        pending = undefined
+      }
+      schedule()
+    }
+    document.addEventListener('visibilitychange', syncVisibility)
+    syncVisibility()
   } catch {
     hand?.close(); face?.close()
     ;(video.srcObject as MediaStream|null)?.getTracks().forEach(track=>track.stop())
