@@ -1,0 +1,10 @@
+﻿* { box-sizing: border-box }
+body { margin: 0; background: #111713; color: white; font-family: Inter, system-ui, sans-serif }
+main { min-height: 100dvh; display: grid; place-items: center }
+canvas, section, #sale { grid-area: 1 / 1 }
+canvas { width: min(100vw, var(--frame-width, 100vw)); display: block }
+section { text-align: center; padding: 28px; background: #19251d; border-radius: 20px; z-index: 1 }
+h1 { margin: 0; font-size: 1.6rem }
+p { line-height: 1.6; color: #d6dfd8 }
+button { border: 0; padding: 12px 24px; border-radius: 24px; background: #affe74; font: inherit; font-weight: bold; cursor: pointer }
+#sale { position: absolute; pointer-events: none; object-fit: contain }
