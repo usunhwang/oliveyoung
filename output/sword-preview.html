@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><style>canvas{max-height:100dvh;object-fit:contain}#source,#person,video{display:none}</style></head>
+<body><output id="qa" style="position:fixed;top:0;left:0;z-index:9;background:#000c;color:white;padding:8px;font:14px monospace"></output><main><canvas id="camera" width="1280" height="720"></canvas><canvas id="source" width="1280" height="720"></canvas><video muted playsinline></video><img id="person" src="/output/sword-test-person.jpg"><div id="sword-overlay" hidden><div class="crosshair"></div></div><button id="camera-switch" aria-label="Camera switch">↻</button><button id="sword-toggle" aria-pressed="true"><img width="30" height="30" src="/diamond-sword.png"></button><p id="camera-notice" hidden></p></main>
+<script type="module">
+window.addEventListener('error', event => {document.body.dataset.error=event.message})
+window.addEventListener('unhandledrejection', event => {document.body.dataset.error=String(event.reason)})
+const {SwordMode}=await import('/src/sword.ts')
+const canvas=document.querySelector('#camera'), context=canvas.getContext('2d')
+const source=document.querySelector('#source'), sourceContext=source.getContext('2d')
+const image=document.querySelector('#person'), video=document.querySelector('video')
+if (!image.complete) await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject})
+const drawSource=()=>{
+  sourceContext.fillStyle='#95c2dc'
+  sourceContext.fillRect(0,0,source.width,source.height)
+  sourceContext.drawImage(image,new URLSearchParams(location.search).has('miss')?-500:0,0,source.width,source.height)
+}
+drawSource()
+video.srcObject=source.captureStream(20)
+setInterval(drawSource,50)
+await video.play()
+document.body.dataset.stage='loading'
+const mode=await SwordMode.create(video,canvas,()=>{document.body.dataset.error='sword mode failed'})
+mode.setActive(true)
+window.previewMode=mode
+document.body.dataset.stage='ready'
+document.body.dataset.labels=JSON.stringify(mode.segmenter.getLabels())
+let hits=0, misses=0
+const originalUpdate=mode.combat.update.bind(mode.combat)
+mode.combat.update=(time,target)=>{const hit=originalUpdate(time,target);if(hit)document.body.dataset.hits=String(++hits);return hit}
+setInterval(()=>{
+  context.drawImage(source,0,0,canvas.width,canvas.height)
+  mode.processVideo(performance.now(),false,context)
+  document.body.dataset.target=String(mode.onTarget)
+  document.querySelector('#qa').textContent='Model: '+document.body.dataset.labels+' | Crosshair in human: '+mode.onTarget+' | Hits: '+hits+' | Red alpha: '+mode.combat.hurtOpacity(performance.now()).toFixed(2)
+  if(new URLSearchParams(location.search).has('freeze')){
+    mode.combat.swingAt=performance.now()-100
+    if(mode.onTarget)mode.combat.hurtAt=performance.now()-30
+  }
+},66)
+if(new URLSearchParams(location.search).has('attack'))setInterval(()=>mode.combat.attack(performance.now(),0,0),600)
+document.querySelector('#sword-toggle').onclick=()=>mode.setActive(!mode.active)
+</script></body></html>

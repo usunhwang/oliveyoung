@@ -1,0 +1,37 @@
+3D sword / first-person animation references
+
+Mojang's official diamond sword texture (used for the button and voxel colors):
+https://github.com/Mojang/bedrock-samples/blob/main/resource_pack/textures/items/diamond_sword.png
+Local asset: public/diamond-sword.png
+
+Mojang's official first-person attack animation reference:
+https://github.com/Mojang/bedrock-samples/blob/main/resource_pack/animations/player_firstperson.animation.json
+Local reference: output/player_firstperson.animation.json
+The web implementation adapts a square-root/sine swing arc to the camera view,
+with a 320 ms swing, one contact at 34% progress, and touch-direction offsets.
+This is a camera-overlay adaptation, rather than a running Minecraft client.
+
+Minecraft hurt-time reference:
+https://github.com/MicrosoftDocs/minecraft-creator/blob/main/creator/Reference/Content/MolangReference/Examples/MolangConcepts/QueryFunctions/query_hurt_time.md
+Damage feedback: a fading red tint clipped to the live foreground person mask.
+
+Human segmentation:
+https://developers.google.com/edge/mediapipe/solutions/vision/image_segmenter?tab=Web
+Official model:
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+Local model: public/models/person-segmenter.tflite
+The downloaded model exposes a single "selfie" confidence channel. Foreground
+probability >= 0.65 determines the mask; do not treat it as a two-class index map.
+
+Browser QA fixture:
+output/sword-preview.html
+Uses the public MediaPipe test image https://storage.googleapis.com/mediapipe-assets/pose.jpg
+?attack=1 exercises real human segmentation and repeated hits.
+?attack=1&miss=1 shifts the person away from the crosshair to exercise misses.
+?freeze=1 shows the sword near its contact pose for visual inspection.
+
+Automated regression checks:
+node scripts/check-sword.mjs
+node scripts/check-camera.mjs
+node scripts/check-peace.mjs
+npm run build

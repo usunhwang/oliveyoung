@@ -8,3 +8,17 @@ h1 { margin: 0; font-size: 1.6rem }
 p { line-height: 1.6; color: #d6dfd8 }
 button { border: 0; padding: 12px 24px; border-radius: 24px; background: #affe74; font: inherit; font-weight: bold; cursor: pointer }
 #sale { position: absolute; pointer-events: none; object-fit: contain }
+#camera-switch, #sword-toggle { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 3; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border-radius: 50%; color: #19251d; background: rgba(255, 255, 255, .6); border: 1px solid rgba(255, 255, 255, .45); box-shadow: 0 4px 18px #0003; backdrop-filter: blur(12px); touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+#sword-toggle { left: auto; right: max(16px, env(safe-area-inset-right)) }
+#sword-toggle img { image-rendering: pixelated; transform: scaleX(-1); pointer-events: none }
+#sword-toggle[aria-pressed="true"] { background: rgba(255, 255, 255, .85); border-color: white; box-shadow: 0 0 0 3px #75e6cf80, 0 4px 18px #0003 }
+#camera-switch[hidden], #sword-toggle[hidden], #camera-notice[hidden], #sword-overlay[hidden] { display: none }
+#camera-switch:disabled, #sword-toggle:disabled { opacity: .55; cursor: wait }
+#camera-switch:focus-visible, #sword-toggle:focus-visible { outline: 3px solid #affe74; outline-offset: 4px }
+#sword-overlay { position: fixed; z-index: 2; overflow: hidden; pointer-events: none }
+#sword-overlay .sword-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.crosshair { position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; transform: translate(-50%, -50%); filter: drop-shadow(1px 0 #151515) drop-shadow(-1px 0 #151515) drop-shadow(0 1px #151515) drop-shadow(0 -1px #151515) }
+.crosshair::before, .crosshair::after { content: ''; position: absolute; background: white }
+.crosshair::before { width: 21px; height: 3px; top: 9px; left: 0 }
+.crosshair::after { width: 3px; height: 21px; left: 9px; top: 0 }
+#camera-notice { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px); z-index: 3; max-width: min(340px, calc(100vw - 32px)); margin: 0; padding: 10px 14px; border-radius: 12px; background: #19251df2; color: white; font-size: .9rem }
